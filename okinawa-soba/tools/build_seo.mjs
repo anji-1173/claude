@@ -10,6 +10,18 @@ import fs from 'fs';
 import path from 'path';
 import { ROOT, readData } from './i18n_lib.mjs';
 
+// 移転などで「訪問時の場所」と「現在の場所」が違う店（公開側で手直しされた内容を毎回再現する）
+const SHOP_ACCESS = {
+  '古宇利島カフェ': {
+    url: 'https://kourijima.cafe/#access',
+    ja: ['訪問時の住所（2025年8月）', '訪問時の場所をGoogleマップで見る', '現在の所在地は今帰仁村古宇利2739-1です。公式サイトのプレオープンメニューには沖縄そばの掲載はありません。', '現在の店舗案内（公式サイト）'],
+    en: ['Address at the time of the visit (August 2025)', 'View the August 2025 location on Google Maps', 'The current address is 2739-1 Kouri, Nakijin Village. Okinawa soba is not listed on the official pre-opening menu.', 'Current location (official site)'],
+    ko: ['방문 당시 주소 (2025년 8월)', '방문 당시 위치를 Google 지도에서 보기', '현재 주소는 나키진촌 고우리 2739-1입니다. 공식 프리오픈 메뉴에는 오키나와 소바가 나와 있지 않습니다.', '현재 위치 안내 (공식 사이트)'],
+    'zh-TW': ['造訪時的地址（2025年8月）', '在 Google 地圖查看造訪時的位置', '目前店址為今歸仁村古宇利2739-1。官方試營運菜單未列出沖繩麵。', '目前店址（官方網站）'],
+    'zh-CN': ['到访时的地址（2025年8月）', '在 Google 地图查看到访时的位置', '目前店址为今归仁村古宇利2739-1。官方试营业菜单未列出冲绳面。', '目前店址（官方网站）'],
+  },
+};
+
 const SITE = 'https://okinawa-soba.apps-okinawa.workers.dev/';
 const AUTHORS = { ja: 'アンジ', en: 'Anji', ko: '안지', 'zh-TW': '安吉', 'zh-CN': '安吉' }; // 筆者名（その言語の表記）
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -151,7 +163,8 @@ for (const lang of LANGS) {
     const region = U('reg_' + (s.region || 'other'));
     const alts = LANGS.filter(l2 => TRANS[l2] && hasLang(s, l2));
 
-    const restaurant = {
+    const acc = SHOP_ACCESS[s.name] ? { url: SHOP_ACCESS[s.name].url, t: SHOP_ACCESS[s.name][lang] || SHOP_ACCESS[s.name].ja } : null;
+    const restaurant = acc ? { '@type': 'Restaurant', name, alternateName: name !== s.name ? s.name : undefined, image: img } : {
       '@type': 'Restaurant', name, alternateName: name !== s.name ? s.name : undefined, servesCuisine: 'Okinawa soba', image: img,
       address: { '@type': 'PostalAddress', addressRegion: '沖縄県', addressCountry: 'JP', ...(geo?.addr ? { streetAddress: geo.addr } : { addressLocality: s.area }) },
       ...(geo ? { geo: { '@type': 'GeoCoordinates', latitude: geo.lat, longitude: geo.lng } } : {}),
@@ -217,9 +230,9 @@ ${renderBody(items, up)}
 </article>
 <section class="info">
 <h2>${esc(U('sp_info'))}</h2>
-<dl><dt>${esc(U('sp_name'))}</dt><dd>${esc(name)}${name !== s.name ? `<br><span lang="ja">${esc(s.name)}</span>` : ''}</dd><dt>${esc(U('sp_area'))}</dt><dd>${esc(area)}${esc(paren(region))}</dd>${geo?.addr ? `<dt>${esc(U('sp_addr'))}</dt><dd lang="ja">${esc(geo.addr)}</dd>` : ''}</dl>
-<p style="margin-top:.6rem"><a href="https://www.google.com/maps/search/?api=1&amp;query=${gq}" target="_blank" rel="noopener">${esc(U('sp_gmaps'))}</a></p>
-</section>
+<dl><dt>${esc(U('sp_name'))}</dt><dd>${esc(name)}${name !== s.name ? `<br><span lang="ja">${esc(s.name)}</span>` : ''}</dd><dt>${esc(U('sp_area'))}</dt><dd>${esc(area)}${esc(paren(region))}</dd>${geo?.addr ? `<dt>${esc(acc ? acc.t[0] : U('sp_addr'))}</dt><dd lang="ja">${esc(geo.addr)}</dd>` : ''}</dl>
+<p style="margin-top:.6rem"><a href="https://www.google.com/maps/search/?api=1&amp;query=${gq}" target="_blank" rel="noopener">${esc(acc ? acc.t[1] : U('sp_gmaps'))}</a></p>
+${acc ? `<p>${esc(acc.t[2])} <a href="${acc.url}" target="_blank" rel="noopener">${esc(acc.t[3])}</a></p>\n` : ''}</section>
 <a class="cta" href="${ctaHref}">${esc(U('sp_cta', SHOPS.length))}</a>
 <nav class="nav">
 <a href="${rel(prev)}"><small>${esc(U('prev'))}</small>${esc(nmOf(prev))}</a>

@@ -6754,6 +6754,26 @@ if(navSearch){
 // ============================================================
 // マップ
 // ============================================================
+// Keep the original visit pin and distinguish it from current directions.
+const KOURI_ACCESS = {
+  ja: ["2025年8月訪問時の場所", "現在の店舗案内（公式サイト）", "現在の所在地", "公式のプレオープンメニューに古宇利島そばの記載はありません。"],
+  en: ["Location visited in August 2025", "Current location (official site)", "Current address", "Kourijima Soba is not listed on the official pre-opening menu."],
+  ko: ["2025년 8월 방문 당시 위치", "현재 매장 안내 (공식 사이트)", "현재 주소", "공식 프리오픈 메뉴에는 고우리지마 소바가 기재되어 있지 않습니다."],
+  "zh-TW": ["2025 年 8 月到訪時的地點", "現址資訊（官方網站）", "現址", "官方試營運菜單未列出古宇利島蕎麥麵。"],
+  "zh-CN": ["2025 年 8 月到访时的地点", "现址信息（官方网站）", "现址", "官方试营业菜单未列出古宇利岛荞麦面。"]
+};
+function kouriAccess(s, geo){
+  if(s.name !== "古宇利島カフェ" || !geo?.addr) return null;
+  const [visit, linkLabel, current, menu] = KOURI_ACCESS[LANG] || KOURI_ACCESS.ja;
+  return {
+    visit,
+    past: `${visit}：${geo.addr}`,
+    current: `${current}：今帰仁村古宇利2739-1`,
+    link: `<a href="https://kourijima.cafe/#access" target="_blank" rel="noopener">${linkLabel}</a>`,
+    menu
+  };
+}
+
 function buildMap(){
   const svg = document.getElementById("okinawa-map");
   const NS = "http://www.w3.org/2000/svg";
@@ -6779,14 +6799,16 @@ function buildMap(){
     dot.setAttribute("class","dot"); dot.setAttribute("r", isRec?6:4.5);
     if(isRec) dot.setAttribute("fill","#f0c469");
     g.appendChild(dot);
+    const access = kouriAccess(s, geo);
     const tip = document.createElementNS(NS,"title");
-    tip.textContent = nm(s) + (geo.addr ? paren(geo.addr) : "");
+    tip.textContent = nm(s) + (geo.addr ? paren(access?.past || geo.addr) : "");
     g.appendChild(tip);
     g.addEventListener("click", ()=>{
       svg.querySelectorAll(".pin").forEach(p=>p.classList.remove("active"));
       g.classList.add("active");
       info.innerHTML = `<h3>${nm(s)}<span class="cnt">${arRaw(s)}</span></h3>
-        ${geo.addr?`<p style="color:var(--muted);font-size:.75rem">${geo.addr}</p>`:""}
+        ${geo.addr?`<p style="color:var(--muted);font-size:.75rem">${access?.past || geo.addr}</p>`:""}
+        ${access?`<p>${access.current}<br>${access.link}</p>`:""}
         <p style="color:var(--muted);font-size:.85rem;margin-top:.5rem">${ds(s)}</p>
         <p style="margin-top:.8rem"><a href="#shop/${slugOf(s)}" style="color:var(--gold)">${U("read_arrow")}</a></p>`;
     });
@@ -6861,13 +6883,16 @@ function initLeaflet(){
       fillColor: isRec ? "#f2b705" : "#0a7ea4", fillOpacity:.95
     }).addTo(map);
     const gq = encodeURIComponent(geo.addr ? s.name+" "+geo.addr : s.name+" 沖縄そば");
+    const access = kouriAccess(s, geo);
     m.bindPopup(`
       <div class="lp-name">${nm(s)}${isRec?" ★":""}</div>
       <div class="lp-area">${ar(s)}${s.rank?"　"+rk(s):""}</div>
-      ${geo.addr?`<div class="lp-addr">${geo.addr}</div>`:""}
+      ${geo.addr?`<div class="lp-addr">${access?.past || geo.addr}</div>`:""}
+      ${access?`<div class="lp-addr">${access.current}</div>`:""}
       <div class="lp-links">
         <a href="#shop/${slugOf(s)}" onclick="document.querySelector('.leaflet-popup-close-button')?.click()">${U("read")}</a>
-        <a href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${U("gmaps")}</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=${gq}" target="_blank" rel="noopener">${access?.visit || U("gmaps")}</a>
+        ${access?.link || ""}
       </div>`);
     m.on("click", ()=>{
       info.innerHTML = `<h3>${nm(s)}<span class="cnt">${arRaw(s)}</span></h3>
@@ -6906,7 +6931,9 @@ function renderArticle(slug){
   if(idx < 0){ location.hash = ""; return; }
   const s = SOBA_SHOPS[idx];
   const g = galleryOf(s);
-  const paras = buildArticle(s);
+  const access = kouriAccess(s, SHOP_GEO[s.name]);
+  const body = buildArticle(s);
+  const paras = access ? [body[0], {html: `<p>${access.past}<br>${access.current}。${access.link}<br>${access.menu}</p>`}, ...body.slice(1)] : body;
   const prev = SOBA_SHOPS[(idx-1+SOBA_SHOPS.length)%SOBA_SHOPS.length];
   const next = SOBA_SHOPS[(idx+1)%SOBA_SHOPS.length];
   artView.innerHTML = `
